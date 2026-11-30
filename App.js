@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from 'react';
 
 import {
@@ -7,7 +8,6 @@ import {
   FlatList,
   StyleSheet,
   ActivityIndicator,
-  SafeAreaView,
 } from 'react-native';
 
 import { initializeDatabase } from './src/database/schema';
@@ -21,6 +21,18 @@ import {
 import QuizScreen from './src/screens/QuizScreen';
 import ResultScreen from './src/screens/ResultScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
+import SubjectScreen from './src/screens/SubjectScreen';
+
+import MainLayout from './src/components/layout/MainLayout';
+import { getScreenConfig } from './src/navigation/AppNavigator';
+
+import {
+  colors,
+  spacing,
+  radius,
+} from './src/theme';
+
+import AppText from './src/components/common/AppText';
 
 export default function App() {
   const [subjects, setSubjects] = useState([]);
@@ -105,22 +117,40 @@ export default function App() {
 
   // Quay lại danh sách đề thi từ lịch sử
   function handleBackFromHistory() {
-    setCurrentScreen('exams');
+    setCurrentScreen(
+      selectedSubject ? 'exams' : 'subjects'
+    );
   }
 
-  // Hiển thị loading
+  // Điều hướng từ Sidebar
+  function handleNavigate(screen) {
+    if (screen === 'subjects' || screen === 'home') {
+      handleBackToSubjects();
+      return;
+    }
+
+    if (screen === 'history') {
+      handleOpenHistory();
+    }
+  }
+
+  // Loading
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#4F46E5" />
-        <Text style={styles.loadingText}>
+        <ActivityIndicator
+          size="large"
+          color={colors.primary}
+        />
+
+        <AppText style={styles.loadingText}>
           Đang tải QuizHub...
-        </Text>
+        </AppText>
       </View>
     );
   }
 
-  // Hiển thị lỗi
+  // Error
   if (error) {
     return (
       <View style={styles.center}>
@@ -129,13 +159,15 @@ export default function App() {
         </Text>
 
         <TouchableOpacity onPress={() => setError('')}>
-          <Text style={styles.backText}>Đóng</Text>
+          <Text style={styles.backText}>
+            Đóng
+          </Text>
         </TouchableOpacity>
       </View>
     );
   }
 
-  // MÀN HÌNH LÀM BÀI
+  // Màn hình làm bài
   if (currentScreen === 'quiz') {
     return (
       <QuizScreen
@@ -147,7 +179,7 @@ export default function App() {
     );
   }
 
-  // MÀN HÌNH KẾT QUẢ
+  // Màn hình kết quả
   if (currentScreen === 'result') {
     return (
       <ResultScreen
@@ -158,212 +190,167 @@ export default function App() {
     );
   }
 
-  // MÀN HÌNH LỊCH SỬ
-  if (currentScreen === 'history') {
-    return (
-      <HistoryScreen
-        userId={1}
-        onBack={handleBackFromHistory}
-      />
-    );
-  }
+  // Lấy cấu hình giao diện
+  const screenConfig = getScreenConfig(currentScreen);
 
-  // GIAO DIỆN CHÍNH
+  // Giao diện chính
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.logo}>QuizHub</Text>
+    <MainLayout
+      title={
+        currentScreen === 'exams' && selectedSubject
+          ? selectedSubject.name
+          : screenConfig.title
+      }
+      subtitle={
+        currentScreen === 'exams' && selectedSubject
+          ? 'Danh sách các bài thi thuộc môn học này'
+          : screenConfig.subtitle
+      }
+      activeScreen={screenConfig.activeScreen}
+      onNavigate={handleNavigate}
+    >
+      {/* MÀN HÌNH LỊCH SỬ */}
+      {currentScreen === 'history' && (
+        <HistoryScreen
+          userId={1}
+          onBack={handleBackFromHistory}
+        />
+      )}
 
-        <Text style={styles.subtitle}>
-          Nền tảng ôn tập và luyện thi trắc nghiệm
-        </Text>
-      </View>
+      {/* DANH SÁCH ĐỀ THI */}
+      {currentScreen === 'exams' && selectedSubject && (
+        <View style={styles.screen}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={handleBackToSubjects}
+          >
+            <AppText style={styles.backText}>
+              ← Quay lại môn học
+            </AppText>
+          </TouchableOpacity>
 
-      {currentScreen === 'exams' && selectedSubject ? (
-        <>
-          <View style={styles.topBar}>
-            <TouchableOpacity
-              style={styles.backButton}
-              onPress={handleBackToSubjects}
-            >
-              <Text style={styles.backText}>
-                ← Quay lại môn học
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={handleOpenHistory}
-            >
-              <Text style={styles.historyButton}>
-                Lịch sử thi
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          <Text style={styles.heading}>
-            {selectedSubject.name}
-          </Text>
+          <AppText variant="heading" style={styles.heading}>
+            Danh sách bài thi
+          </AppText>
 
           <FlatList
             data={exams}
             keyExtractor={(item) => String(item.id)}
+            contentContainerStyle={styles.listContent}
             ListEmptyComponent={
-              <Text>Chưa có đề thi trong môn học này.</Text>
+              <AppText style={styles.emptyText}>
+                Chưa có đề thi trong môn học này.
+              </AppText>
             }
             renderItem={({ item }) => (
               <TouchableOpacity
                 style={styles.card}
                 onPress={() => handleStartExam(item)}
               >
-                <Text style={styles.cardTitle}>
+                <AppText variant="title">
                   {item.title}
-                </Text>
+                </AppText>
 
-                <Text style={styles.description}>
+                <AppText style={styles.description}>
                   {item.description}
-                </Text>
+                </AppText>
 
-                <Text style={styles.duration}>
+                <AppText style={styles.duration}>
                   Thời gian: {item.duration} phút
-                </Text>
+                </AppText>
 
-                <Text style={styles.action}>
+                <AppText style={styles.action}>
                   Bắt đầu thi →
-                </Text>
+                </AppText>
               </TouchableOpacity>
             )}
           />
-        </>
-      ) : (
-        <>
-          <Text style={styles.heading}>
-            Chọn môn học
-          </Text>
-
-          <FlatList
-            data={subjects}
-            keyExtractor={(item) => String(item.id)}
-            renderItem={({ item }) => (
-              <TouchableOpacity
-                style={styles.card}
-                onPress={() => handleSelectSubject(item)}
-              >
-                <Text style={styles.cardTitle}>
-                  {item.name}
-                </Text>
-
-                <Text style={styles.description}>
-                  {item.description}
-                </Text>
-
-                <Text style={styles.action}>
-                  Xem đề thi →
-                </Text>
-              </TouchableOpacity>
-            )}
-          />
-        </>
+        </View>
       )}
-    </SafeAreaView>
+
+      {/* DANH SÁCH MÔN HỌC */}
+      {currentScreen === 'subjects' && (
+        <SubjectScreen
+          subjects={subjects}
+          onSelectSubject={handleSelectSubject}
+        />
+      )}
+    </MainLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F8FAFC',
-    padding: 20,
-  },
-
   center: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 20,
-  },
-
-  header: {
-    marginTop: 20,
-    marginBottom: 30,
-  },
-
-  logo: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#4F46E5',
-  },
-
-  subtitle: {
-    color: '#64748B',
-    marginTop: 5,
-  },
-
-  heading: {
-    fontSize: 23,
-    fontWeight: 'bold',
-    marginBottom: 18,
-    color: '#1E293B',
-  },
-
-  topBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-
-  card: {
-    backgroundColor: '#FFFFFF',
-    padding: 20,
-    borderRadius: 14,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-
-  cardTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1E293B',
-  },
-
-  description: {
-    color: '#64748B',
-    marginTop: 8,
-  },
-
-  duration: {
-    marginTop: 12,
-    color: '#475569',
-  },
-
-  action: {
-    color: '#4F46E5',
-    fontWeight: 'bold',
-    marginTop: 15,
-  },
-
-  backButton: {
-    marginBottom: 5,
-  },
-
-  backText: {
-    color: '#4F46E5',
-    fontWeight: 'bold',
-  },
-
-  historyButton: {
-    color: '#4F46E5',
-    fontWeight: 'bold',
+    padding: spacing.xl,
+    backgroundColor: colors.background,
   },
 
   loadingText: {
-    marginTop: 12,
+    marginTop: spacing.md,
+    color: colors.textSecondary,
   },
 
   error: {
-    color: '#DC2626',
+    color: colors.danger,
     fontSize: 16,
-    marginBottom: 15,
+    marginBottom: spacing.md,
+  },
+
+  backButton: {
+    alignSelf: 'flex-start',
+    marginBottom: spacing.lg,
+  },
+
+  backText: {
+    color: colors.primary,
+    fontWeight: '600',
+  },
+
+  screen: {
+    flex: 1,
+    minHeight: 0,
+  },
+
+  heading: {
+    marginBottom: spacing.md,
+  },
+
+  description: {
+    color: colors.textSecondary,
+    marginTop: spacing.sm,
+  },
+
+  listContent: {
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.xl,
+  },
+
+  card: {
+    backgroundColor: colors.surface,
+    padding: spacing.xl,
+    borderRadius: radius.lg,
+    marginBottom: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+
+  duration: {
+    marginTop: spacing.md,
+    color: colors.textSecondary,
+  },
+
+  action: {
+    color: colors.primary,
+    fontWeight: '700',
+    marginTop: spacing.lg,
+  },
+
+  emptyText: {
+    color: colors.textSecondary,
+    paddingVertical: spacing.xl,
   },
 });
+

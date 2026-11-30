@@ -1,13 +1,29 @@
 
 import React from 'react';
+
 import {
   View,
   Text,
-  TouchableOpacity,
   StyleSheet,
 } from 'react-native';
 
-export default function ResultScreen({ result, onBack, onHistory }) {
+import {
+  colors,
+  spacing,
+  radius,
+  shadows,
+} from '../theme';
+
+import AppText from '../components/common/AppText';
+import Card from '../components/common/Card';
+import Button from '../components/common/Button';
+import Badge from '../components/common/Badge';
+
+export default function ResultScreen({
+  result,
+  onBack,
+  onHistory,
+}) {
   const {
     score,
     correctCount,
@@ -19,61 +35,174 @@ export default function ResultScreen({ result, onBack, onHistory }) {
     ? Math.round((correctCount / totalQuestions) * 100)
     : 0;
 
+  const getPerformance = () => {
+    if (percentage >= 80) {
+      return {
+        label: 'Xuất sắc',
+        variant: 'success',
+        message: 'Bạn đã hoàn thành bài thi rất tốt!',
+      };
+    }
+
+    if (percentage >= 60) {
+      return {
+        label: 'Khá tốt',
+        variant: 'primary',
+        message: 'Bạn đã có kết quả khá tốt. Hãy tiếp tục cố gắng!',
+      };
+    }
+
+    if (percentage >= 40) {
+      return {
+        label: 'Cần cố gắng',
+        variant: 'warning',
+        message: 'Hãy ôn tập thêm để cải thiện kết quả nhé!',
+      };
+    }
+
+    return {
+      label: 'Cần ôn tập',
+      variant: 'danger',
+      message: 'Bạn nên xem lại kiến thức và luyện tập thêm.',
+    };
+  };
+
+  const performance = getPerformance();
+
+  const statistics = [
+    {
+      label: 'Tổng số câu',
+      value: totalQuestions,
+      color: colors.primary,
+      background: colors.primaryLight,
+    },
+    {
+      label: 'Câu trả lời đúng',
+      value: correctCount,
+      color: colors.success,
+      background: colors.successLight,
+    },
+    {
+      label: 'Câu sai / bỏ trống',
+      value: wrongCount,
+      color: colors.danger,
+      background: colors.dangerLight,
+    },
+  ];
+
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Hoàn thành bài thi!</Text>
+      <View style={styles.content}>
 
-      <View style={styles.scoreCard}>
-        <Text style={styles.scoreLabel}>Điểm của bạn</Text>
+        {/* HEADER */}
+        <View style={styles.header}>
+          <View style={styles.successIcon}>
+            <Text style={styles.successIconText}>✓</Text>
+          </View>
 
-        <Text style={styles.score}>
-          {score.toFixed(2)}
-          <Text style={styles.outOf}> / 10</Text>
-        </Text>
+          <AppText variant="heading" style={styles.title}>
+            Hoàn thành bài thi!
+          </AppText>
 
-        <Text style={styles.percentage}>
-          {percentage}% câu trả lời đúng
-        </Text>
+          <AppText style={styles.subtitle}>
+            Kết quả của bạn đã được lưu vào hệ thống.
+          </AppText>
+        </View>
+
+        {/* SCORE */}
+        <Card padding={spacing.xxl} style={styles.scoreCard}>
+          <AppText variant="subtitle" style={styles.scoreLabel}>
+            Điểm số của bạn
+          </AppText>
+
+          <View style={styles.scoreContainer}>
+            <Text style={styles.score}>
+              {Number(score).toFixed(2)}
+            </Text>
+
+            <Text style={styles.outOf}>
+              / 10
+            </Text>
+          </View>
+
+          <Badge variant={performance.variant}>
+            {performance.label}
+          </Badge>
+
+          <AppText style={styles.performanceMessage}>
+            {performance.message}
+          </AppText>
+
+          {/* ACCURACY */}
+          <View style={styles.accuracyHeader}>
+            <AppText variant="caption">
+              Tỷ lệ trả lời đúng
+            </AppText>
+
+            <AppText style={styles.accuracyValue}>
+              {percentage}%
+            </AppText>
+          </View>
+
+          <View style={styles.progressBar}>
+            <View
+              style={[
+                styles.progressFill,
+                { width: `${percentage}%` },
+              ]}
+            />
+          </View>
+        </Card>
+
+        {/* STATISTICS */}
+        <AppText variant="title" style={styles.sectionTitle}>
+          Thống kê bài thi
+        </AppText>
+
+        <View style={styles.statistics}>
+          {statistics.map((item) => (
+            <View
+              key={item.label}
+              style={[
+                styles.statCard,
+                { backgroundColor: item.background },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.statNumber,
+                  { color: item.color },
+                ]}
+              >
+                {item.value}
+              </Text>
+
+              <AppText style={styles.statLabel}>
+                {item.label}
+              </AppText>
+            </View>
+          ))}
+        </View>
+
+        {/* ACTIONS */}
+        <View style={styles.actions}>
+          <Button
+            onPress={onHistory}
+            block
+          >
+            Xem lịch sử thi
+          </Button>
+
+          <Button
+            variant="secondary"
+            onPress={onBack}
+            block
+          >
+            Quay về danh sách đề thi
+          </Button>
+        </View>
+
       </View>
-
-      <View style={styles.statistics}>
-        <View style={styles.statCard}>
-          <Text style={styles.statNumber}>{totalQuestions}</Text>
-          <Text style={styles.statLabel}>Tổng câu</Text>
-        </View>
-
-        <View style={styles.statCard}>
-          <Text style={[styles.statNumber, { color: '#16A34A' }]}>
-            {correctCount}
-          </Text>
-          <Text style={styles.statLabel}>Câu đúng</Text>
-        </View>
-
-        <View style={styles.statCard}>
-          <Text style={[styles.statNumber, { color: '#DC2626' }]}>
-            {wrongCount}
-          </Text>
-          <Text style={styles.statLabel}>Câu sai/chưa trả lời</Text>
-        </View>
-      </View>
-
-      <TouchableOpacity
-        style={styles.primaryButton}
-        onPress={onHistory}
-      >
-        <Text style={styles.primaryButtonText}>
-          Xem lịch sử thi
-        </Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        style={styles.secondaryButton}
-        onPress={onBack}
-      >
-        <Text style={styles.secondaryButtonText}>
-          Quay về danh sách đề thi
-        </Text>
-      </TouchableOpacity>
     </View>
   );
 }
@@ -81,85 +210,142 @@ export default function ResultScreen({ result, onBack, onHistory }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
-    padding: 24,
+    backgroundColor: colors.background,
     justifyContent: 'center',
-  },
-  title: {
-    fontSize: 27,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    color: '#1E293B',
-    marginBottom: 30,
-  },
-  scoreCard: {
-    backgroundColor: '#FFFFFF',
-    padding: 30,
-    borderRadius: 18,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    padding: spacing.xl,
   },
+
+  content: {
+    width: '100%',
+    maxWidth: 760,
+  },
+
+  header: {
+    alignItems: 'center',
+    marginBottom: spacing.xxl,
+  },
+
+  successIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: radius.full,
+    backgroundColor: colors.successLight,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: spacing.lg,
+  },
+
+  successIconText: {
+    fontSize: 34,
+    fontWeight: '700',
+    color: colors.success,
+  },
+
+  title: {
+    textAlign: 'center',
+    marginBottom: spacing.sm,
+  },
+
+  subtitle: {
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
+
+  scoreCard: {
+    alignItems: 'center',
+    marginBottom: spacing.xxl,
+    ...shadows.md,
+  },
+
   scoreLabel: {
-    fontSize: 16,
-    color: '#64748B',
+    color: colors.textSecondary,
   },
+
+  scoreContainer: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    marginVertical: spacing.md,
+  },
+
   score: {
-    fontSize: 58,
-    fontWeight: 'bold',
-    color: '#4F46E5',
-    marginVertical: 10,
+    fontSize: 64,
+    fontWeight: '700',
+    color: colors.primary,
   },
+
   outOf: {
     fontSize: 22,
-    color: '#94A3B8',
+    color: colors.textMuted,
+    marginLeft: spacing.xs,
   },
-  percentage: {
-    color: '#64748B',
+
+  performanceMessage: {
+    color: colors.textSecondary,
+    marginTop: spacing.md,
+    textAlign: 'center',
   },
+
+  accuracyHeader: {
+    width: '100%',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: spacing.xxl,
+    marginBottom: spacing.sm,
+  },
+
+  accuracyValue: {
+    color: colors.primary,
+    fontWeight: '700',
+  },
+
+  progressBar: {
+    width: '100%',
+    height: 10,
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: radius.full,
+    overflow: 'hidden',
+  },
+
+  progressFill: {
+    height: '100%',
+    backgroundColor: colors.primary,
+    borderRadius: radius.full,
+  },
+
+  sectionTitle: {
+    marginBottom: spacing.lg,
+  },
+
   statistics: {
     flexDirection: 'row',
-    gap: 10,
-    marginVertical: 25,
+    flexWrap: 'wrap',
+    gap: spacing.md,
+    marginBottom: spacing.xxl,
   },
+
   statCard: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 12,
+    minWidth: 130,
+    padding: spacing.lg,
+    borderRadius: radius.lg,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    justifyContent: 'center',
   },
+
   statNumber: {
-    fontSize: 25,
-    fontWeight: 'bold',
-    color: '#334155',
+    fontSize: 28,
+    fontWeight: '700',
   },
+
   statLabel: {
     fontSize: 12,
-    color: '#64748B',
+    color: colors.textSecondary,
     textAlign: 'center',
-    marginTop: 5,
+    marginTop: spacing.sm,
   },
-  primaryButton: {
-    backgroundColor: '#4F46E5',
-    padding: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  primaryButtonText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-    fontSize: 16,
-  },
-  secondaryButton: {
-    padding: 16,
-    alignItems: 'center',
-    marginTop: 10,
-  },
-  secondaryButtonText: {
-    color: '#4F46E5',
-    fontWeight: 'bold',
+
+  actions: {
+    gap: spacing.md,
   },
 });

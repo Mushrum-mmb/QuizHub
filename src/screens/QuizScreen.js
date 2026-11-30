@@ -1,5 +1,6 @@
 
 import React, { useEffect, useState } from 'react';
+
 import {
   View,
   Text,
@@ -7,7 +8,7 @@ import {
   ScrollView,
   StyleSheet,
   ActivityIndicator,
-  Alert,
+  Modal,
 } from 'react-native';
 
 import {
@@ -17,19 +18,39 @@ import {
   submitAttempt,
 } from '../services/quizService';
 
-export default function QuizScreen({ exam, userId = 1, onFinish, onBack }) {
+import {
+  colors,
+  spacing,
+  radius,
+  shadows,
+} from '../theme';
+
+import AppText from '../components/common/AppText';
+import Card from '../components/common/Card';
+import Button from '../components/common/Button';
+import Badge from '../components/common/Badge';
+
+export default function QuizScreen({
+  exam,
+  userId = 1,
+  onFinish,
+  onBack,
+}) {
   const [questions, setQuestions] = useState([]);
   const [answers, setAnswers] = useState({});
   const [currentIndex, setCurrentIndex] = useState(0);
   const [attemptId, setAttemptId] = useState(null);
+
   const [remainingTime, setRemainingTime] = useState(
     (exam.duration || 30) * 60
   );
+
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [showConfirm, setShowConfirm] = useState(false);
 
+  // Khởi tạo bài thi
   useEffect(() => {
     let mounted = true;
 
@@ -82,6 +103,15 @@ export default function QuizScreen({ exam, userId = 1, onFinish, onBack }) {
 
   const currentQuestion = questions[currentIndex];
 
+  const answeredCount = Object.keys(answers).length;
+  const selectedAnswer = currentQuestion
+    ? answers[currentQuestion.id]
+    : null;
+
+  const progress = questions.length > 0
+    ? ((currentIndex + 1) / questions.length) * 100
+    : 0;
+
   const formatTime = (seconds) => {
     const minutes = Math.floor(seconds / 60);
     const remainingSeconds = seconds % 60;
@@ -91,6 +121,7 @@ export default function QuizScreen({ exam, userId = 1, onFinish, onBack }) {
     ).padStart(2, '0')}`;
   };
 
+  // Chọn đáp án
   async function handleSelectAnswer(answerId) {
     if (!currentQuestion || submitting) return;
 
@@ -106,15 +137,14 @@ export default function QuizScreen({ exam, userId = 1, onFinish, onBack }) {
         [currentQuestion.id]: answerId,
       }));
     } catch (err) {
-      Alert.alert('Lỗi', err.message);
+      setError(err.message);
     }
   }
 
+  // Nộp bài
   async function handleSubmit(isAutoSubmit = false) {
     if (submitting || !attemptId) return;
 
-    // Nếu người dùng nhấn nút nộp bài,
-    // hiển thị hộp thoại xác nhận
     if (!isAutoSubmit) {
       setShowConfirm(true);
       return;
@@ -136,445 +166,688 @@ export default function QuizScreen({ exam, userId = 1, onFinish, onBack }) {
     } catch (err) {
       setSubmitting(false);
       setShowConfirm(false);
-
+      setError(err.message);
       console.error('Submit error:', err);
-      Alert.alert('Lỗi', err.message);
     }
   }
 
+  // Loading
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" />
-        <Text>Đang chuẩn bị đề thi...</Text>
+        <ActivityIndicator
+          size="large"
+          color={colors.primary}
+        />
+
+        <AppText style={styles.loadingText}>
+          Đang chuẩn bị đề thi...
+        </AppText>
       </View>
     );
   }
 
+  // Error
   if (error) {
     return (
       <View style={styles.center}>
-        <Text style={styles.error}>{error}</Text>
-        <TouchableOpacity onPress={onBack}>
-          <Text style={styles.link}>Quay lại</Text>
-        </TouchableOpacity>
+        <AppText style={styles.error}>
+          {error}
+        </AppText>
+
+        <Button onPress={onBack}>
+          Quay lại
+        </Button>
       </View>
     );
   }
 
   if (!currentQuestion) return null;
 
-  const selectedAnswer = answers[currentQuestion.id];
-  const answeredCount = Object.keys(answers).length;
-
-  
   return (
-    <View style={{ flex: 1 }}>
-      <ScrollView style={styles.container}>
+    <View style={styles.container}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         {/* HEADER */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={onBack}>
-            <Text style={styles.link}>← Thoát</Text>
-          </TouchableOpacity>
+          <View style={styles.headerLeft}>
+            <TouchableOpacity
+              onPress={onBack}
+              style={styles.exitButton}
+            >
+              <Text style={styles.exitText}>
+                ← Thoát
+              </Text>
+            </TouchableOpacity>
 
-          <Text style={styles.timer}>
-            {formatTime(remainingTime)}
-          </Text>
-        </View>
+            <View>
+              <AppText variant="title">
+                {exam.title}
+              </AppText>
 
-        {/* TÊN ĐỀ THI */}
-        <Text style={styles.examTitle}>
-          {exam.title}
-        </Text>
+              <AppText variant="caption">
+                Bài kiểm tra trắc nghiệm
+              </AppText>
+            </View>
+          </View>
 
-        {/* TIẾN ĐỘ */}
-        <View style={styles.progressContainer}>
-          <Text style={styles.progressText}>
-            Câu {currentIndex + 1}/{questions.length}
-          </Text>
-
-          <Text style={styles.progressText}>
-            Đã trả lời: {answeredCount}/{questions.length}
-          </Text>
-        </View>
-
-        <View style={styles.progressBar}>
           <View
             style={[
-              styles.progressFill,
-              {
-                width: `${
-                  ((currentIndex + 1) / questions.length) * 100
-                }%`,
-              },
+              styles.timerCard,
+              remainingTime <= 300 && styles.timerWarning,
             ]}
-          />
+          >
+            <Text style={styles.timerIcon}>◷</Text>
+
+            <View>
+              <AppText variant="caption">
+                Thời gian còn lại
+              </AppText>
+
+              <Text style={styles.timer}>
+                {formatTime(remainingTime)}
+              </Text>
+            </View>
+          </View>
         </View>
 
-        {/* NỘI DUNG CÂU HỎI */}
-        <View style={styles.questionCard}>
-          <Text style={styles.questionNumber}>
-            CÂU HỎI {currentIndex + 1}
-          </Text>
+        {/* TIẾN ĐỘ */}
+        <Card padding={spacing.xl} style={styles.progressCard}>
+          <View style={styles.progressHeader}>
+            <AppText variant="title">
+              Tiến độ bài thi
+            </AppText>
 
-          <Text style={styles.question}>
+            <Badge variant="primary">
+              {Math.round(progress)}%
+            </Badge>
+          </View>
+
+          <View style={styles.progressInfo}>
+            <AppText variant="caption">
+              Câu {currentIndex + 1}/{questions.length}
+            </AppText>
+
+            <AppText variant="caption">
+              Đã trả lời {answeredCount}/{questions.length}
+            </AppText>
+          </View>
+
+          <View style={styles.progressBar}>
+            <View
+              style={[
+                styles.progressFill,
+                { width: `${progress}%` },
+              ]}
+            />
+          </View>
+        </Card>
+
+        {/* CÂU HỎI */}
+        <Card padding={spacing.xxl} style={styles.questionCard}>
+          <View style={styles.questionHeader}>
+            <Badge variant="primary">
+              CÂU HỎI {currentIndex + 1}
+            </Badge>
+
+            <AppText variant="caption">
+              {currentQuestion.answers.length} lựa chọn
+            </AppText>
+          </View>
+
+          <AppText variant="heading" style={styles.questionText}>
             {currentQuestion.content}
-          </Text>
+          </AppText>
 
-          {currentQuestion.answers.map((answer, index) => {
-            const isSelected = selectedAnswer === answer.id;
+          <View style={styles.answerList}>
+            {currentQuestion.answers.map((answer, index) => {
+              const isSelected = selectedAnswer === answer.id;
 
-            return (
-              <TouchableOpacity
-                key={answer.id}
-                style={[
-                  styles.answer,
-                  isSelected && styles.selectedAnswer,
-                ]}
-                onPress={() => handleSelectAnswer(answer.id)}
-              >
-                <Text
+              return (
+                <TouchableOpacity
+                  key={answer.id}
+                  activeOpacity={0.8}
                   style={[
-                    styles.answerText,
-                    isSelected && styles.selectedAnswerText,
+                    styles.answer,
+                    isSelected && styles.selectedAnswer,
                   ]}
+                  onPress={() => handleSelectAnswer(answer.id)}
+                  disabled={submitting}
                 >
-                  {String.fromCharCode(65 + index)}. {answer.content}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+                  <View
+                    style={[
+                      styles.answerLetter,
+                      isSelected && styles.selectedLetter,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.answerLetterText,
+                        isSelected && styles.selectedLetterText,
+                      ]}
+                    >
+                      {String.fromCharCode(65 + index)}
+                    </Text>
+                  </View>
+
+                  <AppText
+                    style={[
+                      styles.answerText,
+                      isSelected && styles.selectedAnswerText,
+                    ]}
+                  >
+                    {answer.content}
+                  </AppText>
+
+                  {isSelected && (
+                    <Text style={styles.checkIcon}>
+                      ✓
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </Card>
 
         {/* ĐIỀU HƯỚNG */}
         <View style={styles.navigation}>
-          <TouchableOpacity
-            style={[
-              styles.navButton,
-              currentIndex === 0 && styles.disabledButton,
-            ]}
+          <Button
+            variant="secondary"
             disabled={currentIndex === 0}
             onPress={() => setCurrentIndex(index => index - 1)}
           >
-            <Text style={styles.navText}>
-              Câu trước
-            </Text>
-          </TouchableOpacity>
+            ← Câu trước
+          </Button>
 
           {currentIndex < questions.length - 1 ? (
-            <TouchableOpacity
-              style={styles.nextButton}
+            <Button
               onPress={() => setCurrentIndex(index => index + 1)}
             >
-              <Text style={styles.submitText}>
-                Câu tiếp theo →
-              </Text>
-            </TouchableOpacity>
+              Câu tiếp theo →
+            </Button>
           ) : (
-            <TouchableOpacity
-              style={styles.submitButton}
+            <Button
+              variant="primary"
               onPress={() => handleSubmit(false)}
               disabled={submitting}
             >
-              <Text style={styles.submitText}>
-                Nộp bài
-              </Text>
-            </TouchableOpacity>
+              Nộp bài
+            </Button>
           )}
         </View>
 
         {/* DANH SÁCH CÂU HỎI */}
-        <View style={styles.questionList}>
-          <Text style={styles.listTitle}>
-            Danh sách câu hỏi
-          </Text>
+        <Card padding={spacing.xl} style={styles.questionList}>
+          <View style={styles.questionListHeader}>
+            <AppText variant="title">
+              Danh sách câu hỏi
+            </AppText>
+
+            <AppText variant="caption">
+              Chọn số câu để di chuyển
+            </AppText>
+          </View>
 
           <View style={styles.numberGrid}>
-            {questions.map((question, index) => (
-              <TouchableOpacity
-                key={question.id}
-                style={[
-                  styles.numberButton,
-                  answers[question.id] && styles.answeredNumber,
-                  currentIndex === index && styles.currentNumber,
-                ]}
-                onPress={() => setCurrentIndex(index)}
-              >
-                <Text style={styles.numberText}>
-                  {index + 1}
-                </Text>
-              </TouchableOpacity>
-            ))}
+            {questions.map((question, index) => {
+              const isAnswered = Boolean(answers[question.id]);
+              const isCurrent = currentIndex === index;
+
+              return (
+                <TouchableOpacity
+                  key={question.id}
+                  style={[
+                    styles.numberButton,
+                    isAnswered && styles.answeredNumber,
+                    isCurrent && styles.currentNumber,
+                  ]}
+                  onPress={() => setCurrentIndex(index)}
+                >
+                  <Text
+                    style={[
+                      styles.numberText,
+                      isAnswered && styles.answeredNumberText,
+                      isCurrent && styles.currentNumberText,
+                    ]}
+                  >
+                    {index + 1}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
-        </View>
+
+          <View style={styles.legend}>
+            <View style={styles.legendItem}>
+              <View style={[styles.legendDot, styles.dotAnswered]} />
+              <AppText variant="caption">Đã trả lời</AppText>
+            </View>
+
+            <View style={styles.legendItem}>
+              <View style={[styles.legendDot, styles.dotUnanswered]} />
+              <AppText variant="caption">Chưa trả lời</AppText>
+            </View>
+
+            <View style={styles.legendItem}>
+              <View style={[styles.legendDot, styles.dotCurrent]} />
+              <AppText variant="caption">Đang xem</AppText>
+            </View>
+          </View>
+        </Card>
       </ScrollView>
 
-      {/* HỘP THOẠI XÁC NHẬN NỘP BÀI */}
-      {showConfirm && (
+      {/* MODAL XÁC NHẬN */}
+      <Modal
+        visible={showConfirm}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowConfirm(false)}
+      >
         <View style={styles.overlay}>
           <View style={styles.confirmBox}>
-            <Text style={styles.confirmTitle}>
+            <View style={styles.confirmIcon}>
+              <Text style={styles.confirmIconText}>?</Text>
+            </View>
+
+            <AppText variant="heading" style={styles.confirmTitle}>
               Xác nhận nộp bài
-            </Text>
+            </AppText>
 
-            <Text style={styles.confirmMessage}>
-              Bạn có chắc chắn muốn nộp bài thi?
-            </Text>
+            <AppText style={styles.confirmMessage}>
+              Bạn có chắc chắn muốn kết thúc bài thi?
+            </AppText>
 
-            <Text style={styles.confirmMessage}>
-              Số câu đã trả lời: {answeredCount}/{questions.length}
-            </Text>
+            <View style={styles.confirmSummary}>
+              <View>
+                <AppText variant="caption">
+                  Đã trả lời
+                </AppText>
+
+                <AppText variant="title">
+                  {answeredCount}/{questions.length}
+                </AppText>
+              </View>
+
+              <View>
+                <AppText variant="caption">
+                  Chưa trả lời
+                </AppText>
+
+                <AppText variant="title" color={colors.danger}>
+                  {questions.length - answeredCount}
+                </AppText>
+              </View>
+            </View>
 
             <View style={styles.confirmActions}>
-              <TouchableOpacity
-                style={styles.cancelButton}
+              <Button
+                variant="secondary"
                 onPress={() => setShowConfirm(false)}
                 disabled={submitting}
               >
-                <Text style={styles.cancelText}>
-                  Tiếp tục làm
-                </Text>
-              </TouchableOpacity>
+                Tiếp tục làm
+              </Button>
 
-              <TouchableOpacity
-                style={styles.confirmButton}
+              <Button
+                variant="primary"
                 onPress={confirmSubmit}
-                disabled={submitting}
+                loading={submitting}
               >
-                <Text style={styles.confirmButtonText}>
-                  {submitting ? 'Đang nộp...' : 'Xác nhận nộp'}
-                </Text>
-              </TouchableOpacity>
+                Xác nhận nộp
+              </Button>
             </View>
           </View>
         </View>
-      )}
+      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+  container: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+
+  scrollContent: {
+    width: '100%',
+    maxWidth: 1100,
+    alignSelf: 'center',
+    padding: spacing.xl,
+    paddingBottom: spacing.xxxl,
+  },
+
+  center: {
+    flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 20,
-    zIndex: 100,
+    gap: spacing.md,
+    backgroundColor: colors.background,
+    padding: spacing.xl,
+  },
+
+  loadingText: {
+    color: colors.textSecondary,
+  },
+
+  error: {
+    color: colors.danger,
+    marginBottom: spacing.md,
+  },
+
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.lg,
+    marginBottom: spacing.xl,
+  },
+
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.lg,
+  },
+
+  exitButton: {
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+
+  exitText: {
+    color: colors.primary,
+    fontWeight: '600',
+  },
+
+  timerCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.lg,
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+
+  timerWarning: {
+    backgroundColor: colors.dangerLight,
+    borderColor: colors.danger,
+  },
+
+  timerIcon: {
+    fontSize: 25,
+    color: colors.primary,
+  },
+
+  timer: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: colors.primary,
+    fontVariant: ['tabular-nums'],
+  },
+
+  progressCard: {
+    marginBottom: spacing.xl,
+  },
+
+  progressHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+
+  progressInfo: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
+  },
+
+  progressBar: {
+    height: 9,
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: radius.full,
+    overflow: 'hidden',
+  },
+
+  progressFill: {
+    height: '100%',
+    backgroundColor: colors.primary,
+    borderRadius: radius.full,
+  },
+
+  questionCard: {
+    marginBottom: spacing.xl,
+  },
+
+  questionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.xl,
+  },
+
+  questionText: {
+    lineHeight: 36,
+    marginBottom: spacing.xl,
+  },
+
+  answerList: {
+    gap: spacing.md,
+  },
+
+  answer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+
+  selectedAnswer: {
+    backgroundColor: colors.primaryLight,
+    borderColor: colors.primary,
+    borderWidth: 1.5,
+  },
+
+  answerLetter: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceSecondary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  selectedLetter: {
+    backgroundColor: colors.primary,
+  },
+
+  answerLetterText: {
+    fontWeight: '700',
+    color: colors.textSecondary,
+  },
+
+  selectedLetterText: {
+    color: colors.textWhite,
+  },
+
+  answerText: {
+    flex: 1,
+    color: colors.textPrimary,
+    fontSize: 15,
+  },
+
+  selectedAnswerText: {
+    color: colors.primaryDark,
+    fontWeight: '600',
+  },
+
+  checkIcon: {
+    fontSize: 19,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+
+  navigation: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: spacing.md,
+    marginBottom: spacing.xl,
+  },
+
+  questionList: {
+    marginBottom: spacing.xl,
+  },
+
+  questionListHeader: {
+    gap: spacing.xs,
+    marginBottom: spacing.lg,
+  },
+
+  numberGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.md,
+  },
+
+  numberButton: {
+    width: 42,
+    height: 42,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  answeredNumber: {
+    backgroundColor: colors.successLight,
+    borderColor: colors.success,
+  },
+
+  currentNumber: {
+    borderWidth: 2,
+    borderColor: colors.primary,
+  },
+
+  numberText: {
+    color: colors.textPrimary,
+    fontWeight: '600',
+  },
+
+  answeredNumberText: {
+    color: colors.success,
+  },
+
+  currentNumberText: {
+    color: colors.primary,
+    fontWeight: '700',
+  },
+
+  legend: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.lg,
+    marginTop: spacing.xl,
+  },
+
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+
+  legendDot: {
+    width: 10,
+    height: 10,
+    borderRadius: radius.full,
+  },
+
+  dotAnswered: {
+    backgroundColor: colors.success,
+  },
+
+  dotUnanswered: {
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+
+  dotCurrent: {
+    backgroundColor: colors.primary,
+  },
+
+  overlay: {
+    flex: 1,
+    backgroundColor: colors.overlay,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing.xl,
   },
 
   confirmBox: {
     width: '100%',
-    maxWidth: 420,
-    backgroundColor: '#FFFFFF',
-    padding: 24,
-    borderRadius: 16,
+    maxWidth: 440,
+    backgroundColor: colors.surface,
+    padding: spacing.xxl,
+    borderRadius: radius.xl,
+    ...shadows.lg,
+  },
+
+  confirmIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.full,
+    backgroundColor: colors.warningLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.lg,
+  },
+
+  confirmIconText: {
+    color: colors.warning,
+    fontSize: 25,
+    fontWeight: '700',
   },
 
   confirmTitle: {
-    fontSize: 21,
-    fontWeight: 'bold',
-    color: '#1E293B',
-    marginBottom: 12,
+    marginBottom: spacing.sm,
   },
 
   confirmMessage: {
-    fontSize: 15,
-    color: '#64748B',
-    marginBottom: 10,
+    color: colors.textSecondary,
+    marginBottom: spacing.xl,
+  },
+
+  confirmSummary: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    backgroundColor: colors.background,
+    padding: spacing.lg,
+    borderRadius: radius.md,
+    marginBottom: spacing.xl,
   },
 
   confirmActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
-    gap: 10,
-    marginTop: 20,
-  },
-
-  cancelButton: {
-    padding: 12,
-    borderRadius: 8,
-    backgroundColor: '#E2E8F0',
-  },
-
-  cancelText: {
-    color: '#334155',
-    fontWeight: 'bold',
-  },
-
-  confirmButton: {
-    padding: 12,
-    borderRadius: 8,
-    backgroundColor: '#16A34A',
-  },
-
-  confirmButtonText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-  },
-
-  container: {
-    flex: 1,
-    backgroundColor: '#F8FAFC',
-    padding: 20,
-  },
-  center: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 12,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  link: {
-    color: '#4F46E5',
-    fontWeight: 'bold',
-  },
-  timer: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#DC2626',
-  },
-  examTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#1E293B',
-    marginBottom: 20,
-  },
-  progressContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  progressText: {
-    color: '#64748B',
-  },
-  progressBar: {
-    height: 8,
-    backgroundColor: '#E2E8F0',
-    borderRadius: 10,
-    overflow: 'hidden',
-    marginBottom: 24,
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: '#4F46E5',
-  },
-  questionCard: {
-    backgroundColor: '#FFFFFF',
-    padding: 20,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  questionNumber: {
-    color: '#4F46E5',
-    fontWeight: 'bold',
-    marginBottom: 12,
-  },
-  question: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#1E293B',
-    marginBottom: 24,
-  },
-  answer: {
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 10,
-    marginBottom: 12,
-  },
-  selectedAnswer: {
-    backgroundColor: '#EEF2FF',
-    borderColor: '#4F46E5',
-  },
-  answerText: {
-    color: '#334155',
-    fontSize: 16,
-  },
-  selectedAnswerText: {
-    color: '#4338CA',
-    fontWeight: 'bold',
-  },
-  navigation: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 12,
-    marginTop: 20,
-  },
-  navButton: {
-    padding: 14,
-    borderRadius: 10,
-    backgroundColor: '#E2E8F0',
-  },
-  disabledButton: {
-    opacity: 0.4,
-  },
-  nextButton: {
-    flex: 1,
-    padding: 14,
-    borderRadius: 10,
-    backgroundColor: '#4F46E5',
-    alignItems: 'center',
-  },
-  submitButton: {
-    flex: 1,
-    padding: 14,
-    borderRadius: 10,
-    backgroundColor: '#16A34A',
-    alignItems: 'center',
-  },
-  submitText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-  },
-  navText: {
-    color: '#334155',
-    fontWeight: 'bold',
-  },
-  questionList: {
-    marginTop: 28,
-    marginBottom: 40,
-  },
-  listTitle: {
-    fontSize: 17,
-    fontWeight: 'bold',
-    marginBottom: 14,
-  },
-  numberGrid: {
-    flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
-  },
-  numberButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 9,
-    backgroundColor: '#E2E8F0',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  answeredNumber: {
-    backgroundColor: '#BBF7D0',
-  },
-  currentNumber: {
-    borderWidth: 2,
-    borderColor: '#4F46E5',
-  },
-  numberText: {
-    fontWeight: 'bold',
-    color: '#1E293B',
-  },
-  error: {
-    color: '#DC2626',
+    gap: spacing.md,
   },
 });
