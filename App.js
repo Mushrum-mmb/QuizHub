@@ -22,6 +22,7 @@ import QuizScreen from './src/screens/QuizScreen';
 import ResultScreen from './src/screens/ResultScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
 import SubjectScreen from './src/screens/SubjectScreen';
+import ExamScreen from './src/screens/ExamScreen';
 
 import MainLayout from './src/components/layout/MainLayout';
 import { getScreenConfig } from './src/navigation/AppNavigator';
@@ -190,6 +191,7 @@ export default function App() {
     );
   }
 
+  
   // Lấy cấu hình giao diện
   const screenConfig = getScreenConfig(currentScreen);
 
@@ -211,61 +213,17 @@ export default function App() {
     >
       {/* MÀN HÌNH LỊCH SỬ */}
       {currentScreen === 'history' && (
-        <HistoryScreen
-          userId={1}
-          onBack={handleBackFromHistory}
-        />
+        <HistoryScreen userId={1} />
       )}
 
       {/* DANH SÁCH ĐỀ THI */}
       {currentScreen === 'exams' && selectedSubject && (
-        <View style={styles.screen}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={handleBackToSubjects}
-          >
-            <AppText style={styles.backText}>
-              ← Quay lại môn học
-            </AppText>
-          </TouchableOpacity>
-
-          <AppText variant="heading" style={styles.heading}>
-            Danh sách bài thi
-          </AppText>
-
-          <FlatList
-            data={exams}
-            keyExtractor={(item) => String(item.id)}
-            contentContainerStyle={styles.listContent}
-            ListEmptyComponent={
-              <AppText style={styles.emptyText}>
-                Chưa có đề thi trong môn học này.
-              </AppText>
-            }
-            renderItem={({ item }) => (
-              <TouchableOpacity
-                style={styles.card}
-                onPress={() => handleStartExam(item)}
-              >
-                <AppText variant="title">
-                  {item.title}
-                </AppText>
-
-                <AppText style={styles.description}>
-                  {item.description}
-                </AppText>
-
-                <AppText style={styles.duration}>
-                  Thời gian: {item.duration} phút
-                </AppText>
-
-                <AppText style={styles.action}>
-                  Bắt đầu thi →
-                </AppText>
-              </TouchableOpacity>
-            )}
-          />
-        </View>
+        <ExamScreen
+          subject={selectedSubject}
+          exams={exams}
+          onStartExam={handleStartExam}
+          onBack={handleBackToSubjects}
+        />
       )}
 
       {/* DANH SÁCH MÔN HỌC */}
@@ -278,6 +236,7 @@ export default function App() {
     </MainLayout>
   );
 }
+
 
 const styles = StyleSheet.create({
   center: {
