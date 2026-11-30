@@ -6,6 +6,7 @@ import {
   FlatList,
   TouchableOpacity,
   StyleSheet,
+  useWindowDimensions,
 } from 'react-native';
 
 import {
@@ -23,6 +24,12 @@ export default function SubjectScreen({
   subjects = [],
   onSelectSubject,
 }) {
+  const { width } = useWindowDimensions();
+
+  // Mobile dùng 1 cột, màn hình lớn dùng 2 cột
+  const isMobile = width < 768;
+  const columns = isMobile ? 1 : 2;
+
   return (
     <View style={styles.container}>
       <View style={styles.introduction}>
@@ -50,11 +57,15 @@ export default function SubjectScreen({
       </AppText>
 
       <FlatList
+        key={columns}
         data={subjects}
         keyExtractor={(item) => String(item.id)}
-        numColumns={2}
-        columnWrapperStyle={styles.row}
+        numColumns={columns}
+        columnWrapperStyle={
+          columns > 1 ? styles.row : undefined
+        }
         contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           <Card padding={spacing.xl}>
             <AppText>
@@ -64,10 +75,20 @@ export default function SubjectScreen({
         }
         renderItem={({ item, index }) => (
           <TouchableOpacity
-            style={styles.subjectWrapper}
+            activeOpacity={0.85}
+            style={[
+              styles.subjectWrapper,
+              isMobile && styles.mobileSubjectWrapper,
+            ]}
             onPress={() => onSelectSubject(item)}
           >
-            <Card padding={spacing.xl} style={styles.subjectCard}>
+            <Card
+              padding={spacing.xl}
+              style={[
+                styles.subjectCard,
+                isMobile && styles.mobileSubjectCard,
+              ]}
+            >
               <View style={styles.cardHeader}>
                 <View style={styles.subjectIcon}>
                   <AppText style={styles.iconText}>
@@ -148,9 +169,17 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
 
+  mobileSubjectWrapper: {
+    width: '100%',
+  },
+
   subjectCard: {
     height: '100%',
     ...shadows.sm,
+  },
+
+  mobileSubjectCard: {
+    height: 'auto',
   },
 
   cardHeader: {
