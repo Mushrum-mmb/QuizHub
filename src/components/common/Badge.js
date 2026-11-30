@@ -1,32 +1,61 @@
 
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import theme from '../../theme';
 
-export default function Card({
+export default function Badge({
   children,
+  variant = 'primary',
   style,
-  padding = theme.spacing.cardPadding,
 }) {
+  const variants = {
+    primary: {
+      backgroundColor: theme.colors.primaryLight,
+      color: theme.colors.primary,
+    },
+    success: {
+      backgroundColor: theme.colors.successLight,
+      color: theme.colors.success,
+    },
+    warning: {
+      backgroundColor: theme.colors.warningLight,
+      color: theme.colors.warning,
+    },
+    danger: {
+      backgroundColor: theme.colors.dangerLight,
+      color: theme.colors.danger,
+    },
+  };
+
+  const selectedVariant = variants[variant] || variants.primary;
+
   return (
     <View
       style={[
-        styles.card,
-        { padding },
+        styles.container,
+        { backgroundColor: selectedVariant.backgroundColor },
         style,
       ]}
     >
-      {children}
+      <Text style={[
+        styles.text,
+        { color: selectedVariant.color },
+      ]}>
+        {children}
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    ...theme.shadows.sm,
+  container: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  text: {
+    fontSize: 12,
+    fontWeight: '600',
   },
 });
