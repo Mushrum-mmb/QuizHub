@@ -1,24 +1,15 @@
+import React from 'react';
+import { registerRootComponent } from 'expo';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import colors from './colors';
-import typography from './typography';
-import spacing from './spacing';
-import radius from './radius';
-import shadows from './shadows';
+import App from './App';
 
-export {
-  colors,
-  typography,
-  spacing,
-  radius,
-  shadows,
-};
+function Root() {
+  return (
+    <SafeAreaProvider>
+      <App />
+    </SafeAreaProvider>
+  );
+}
 
-const theme = {
-  colors,
-  typography,
-  spacing,
-  radius,
-  shadows,
-};
-
-export default theme;
+registerRootComponent(Root);

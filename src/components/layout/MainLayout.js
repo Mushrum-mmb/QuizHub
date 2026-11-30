@@ -1,5 +1,6 @@
 
 import React, { useState } from 'react';
+
 import {
   View,
   Pressable,
@@ -8,7 +9,10 @@ import {
   StyleSheet,
 } from 'react-native';
 
+import { SafeAreaView } from 'react-native-safe-area-context';
+
 import { colors, spacing } from '../../theme';
+
 import AppText from '../common/AppText';
 import Sidebar from './Sidebar';
 import AppHeader from './AppHeader';
@@ -22,6 +26,7 @@ export default function MainLayout({
 }) {
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
+
   const [menuVisible, setMenuVisible] = useState(false);
 
   function handleNavigate(screen) {
@@ -30,77 +35,93 @@ export default function MainLayout({
   }
 
   return (
-    <View style={styles.container}>
-      {!isMobile && (
-        <Sidebar
-          activeScreen={activeScreen}
-          onNavigate={handleNavigate}
-        />
-      )}
-
-      <View style={styles.main}>
-        {isMobile && (
-          <View style={styles.mobileTopbar}>
-            <Pressable
-              onPress={() => setMenuVisible(true)}
-              style={styles.menuButton}
-            >
-              <AppText style={styles.menuIcon}>☰</AppText>
-            </Pressable>
-
-            <AppText style={styles.brandName}>QuizHub</AppText>
-          </View>
+    <SafeAreaView
+      style={styles.safeArea}
+      edges={['top', 'right', 'bottom', 'left']}
+    >
+      <View style={styles.container}>
+        {!isMobile && (
+          <Sidebar
+            activeScreen={activeScreen}
+            onNavigate={handleNavigate}
+          />
         )}
 
-        <AppHeader
-          title={title}
-          subtitle={subtitle}
-          compact={isMobile}
-        />
+        <View style={styles.main}>
+          {isMobile && (
+            <View style={styles.mobileTopbar}>
+              <Pressable
+                onPress={() => setMenuVisible(true)}
+                style={styles.menuButton}
+              >
+                <AppText style={styles.menuIcon}>☰</AppText>
+              </Pressable>
 
-        <View
-          style={[
-            styles.content,
-            isMobile && styles.mobileContent,
-          ]}
-        >
-          {children}
-        </View>
-      </View>
+              <AppText style={styles.brandName}>
+                QuizHub
+              </AppText>
+            </View>
+          )}
 
-      <Modal
-        visible={menuVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setMenuVisible(false)}
-      >
-        <View style={styles.modalContainer}>
-          <Pressable
-            style={styles.backdrop}
-            onPress={() => setMenuVisible(false)}
+          <AppHeader
+            title={title}
+            subtitle={subtitle}
+            compact={isMobile}
           />
 
-          <View style={styles.drawer}>
-            <View style={styles.drawerHeader}>
-              <AppText variant="title">Menu</AppText>
-
-              <Pressable onPress={() => setMenuVisible(false)}>
-                <AppText style={styles.closeButton}>✕</AppText>
-              </Pressable>
-            </View>
-
-            <Sidebar
-              activeScreen={activeScreen}
-              onNavigate={handleNavigate}
-            />
+          <View
+            style={[
+              styles.content,
+              isMobile && styles.mobileContent,
+            ]}
+          >
+            {children}
           </View>
         </View>
-      </Modal>
-    </View>
+
+        <Modal
+          visible={menuVisible}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setMenuVisible(false)}
+        >
+          <View style={styles.modalContainer}>
+            <Pressable
+              style={styles.backdrop}
+              onPress={() => setMenuVisible(false)}
+            />
+
+            <View style={styles.drawer}>
+              <View style={styles.drawerHeader}>
+                <AppText variant="title">Menu</AppText>
+
+                <Pressable
+                  onPress={() => setMenuVisible(false)}
+                >
+                  <AppText style={styles.closeButton}>
+                    ✕
+                  </AppText>
+                </Pressable>
+              </View>
+
+              <Sidebar
+                activeScreen={activeScreen}
+                onNavigate={handleNavigate}
+              />
+            </View>
+          </View>
+        </Modal>
+      </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: colors.surface,
+  },
+
   container: {
     flex: 1,
     flexDirection: 'row',
