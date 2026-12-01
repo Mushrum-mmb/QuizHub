@@ -257,3 +257,119 @@ export async function getDashboardStats(userId) {
     recentAttempts,
   };
 }
+
+// 9. Lấy dữ liệu bài thi đã nộp để phục vụ AI Analysis
+export async function getAttemptForAI(attemptId) {
+  const db = await getDatabase();
+
+  // Lấy thông tin lượt thi
+  const attempt = await db.getFirstAsync(
+    `SELECT
+       a.id AS attempt_id,
+       a.exam_id,
+       a.user_id,
+       a.score,
+       a.correct_count,
+       a.total_questions,
+       a.status,
+       a.started_at,
+       a.submitted_at,
+       e.title AS exam_title,
+       e.description AS exam_description,
+       s.name AS subject_name
+     FROM attempts a
+     INNER JOIN exams e ON a.exam_id = e.id
+     INNER JOIN subjects s ON e.subject_id = s.id
+     WHERE a.id = ?;`,
+    [attemptId]
+  );
+
+  if (!attempt) {
+    throw new Error('Không tìm thấy lượt thi.');
+  }
+
+  // Chỉ cho phép phân tích bài thi đã nộp
+  if (attempt.status !== 'submitted') {
+    throw new Error('Bài thi chưa được nộp.');
+  }
+
+  // Lấy câu hỏi và đáp án người dùng đã chọn
+  const questions = await db.getAllAsync(
+    `SELECT
+       q.id AS question_id,
+       q.content AS question_content,
+       q.order_no,
+       aa.selected_answer_id,
+       aa.is_correct
+     FROM questions q
+     LEFT JOIN attempt_answers aa
+       ON aa.question_id = q.id
+       AND aa.attempt_id = ?
+     WHERE q.exam_id = ?
+     ORDER BY q.order_no ASC, q.id ASC;`,
+    [attemptId, attempt.exam_id]
+  );
+
+  const questionDetails = [];
+
+  for (const question of questions) {
+    // Lấy toàn bộ lựa chọn và xác định đáp án đúng
+    const answers = await db.getAllAsync(
+      `SELECT
+         id,
+         content,
+         is_correct
+       FROM answers
+       WHERE question_id = ?
+       ORDER BY id ASC;`,
+      [question.question_id]
+    );
+
+    const selectedAnswer = answers.find(
+      answer => answer.id === question.selected_answer_id
+    );
+
+    const correctAnswer = answers.find(
+      answer => answer.is_correct === 1
+    );
+
+    questionDetails.push({
+      questionId: question.question_id,
+      question: question.question_content,
+
+      selectedAnswer: selectedAnswer
+        ? selectedAnswer.content
+        : null,
+
+      correctAnswer: correctAnswer
+        ? correctAnswer.content
+        : null,
+
+      isCorrect: question.is_correct === 1,
+
+      answers: answers.map(answer => ({
+        id: answer.id,
+        content: answer.content,
+        isCorrect: answer.is_correct === 1,
+      })),
+    });
+  }
+
+  return {
+    attemptId: attempt.attempt_id,
+    examId: attempt.exam_id,
+    examTitle: attempt.exam_title,
+    examDescription: attempt.exam_description,
+    subjectName: attempt.subject_name,
+
+    score: attempt.score,
+    correctCount: attempt.correct_count,
+    totalQuestions: attempt.total_questions,
+    wrongCount:
+      attempt.total_questions - attempt.correct_count,
+
+    submittedAt: attempt.submitted_at,
+
+    questions: questionDetails,
+  };
+}

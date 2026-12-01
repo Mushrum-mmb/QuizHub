@@ -1,9 +1,10 @@
 
-import React from 'react';
+import React, { useState } from 'react';
 
 import {
   View,
   Text,
+  ScrollView,
   StyleSheet,
 } from 'react-native';
 
@@ -19,6 +20,9 @@ import Card from '../components/common/Card';
 import Button from '../components/common/Button';
 import Badge from '../components/common/Badge';
 
+import { getAttemptForAI } from '../services/quizService';
+import { analyzeAttempt } from '../services/aiService';
+
 export default function ResultScreen({
   result,
   onBack,
@@ -31,10 +35,17 @@ export default function ResultScreen({
     wrongCount,
   } = result;
 
+  // AI states
+  const [analysis, setAnalysis] = useState(null);
+  const [analysisLoading, setAnalysisLoading] = useState(false);
+  const [analysisError, setAnalysisError] = useState('');
+
+  // Tính tỷ lệ trả lời đúng
   const percentage = totalQuestions > 0
     ? Math.round((correctCount / totalQuestions) * 100)
     : 0;
 
+  // Đánh giá kết quả
   const getPerformance = () => {
     if (percentage >= 80) {
       return {
@@ -69,6 +80,7 @@ export default function ResultScreen({
 
   const performance = getPerformance();
 
+  // Dữ liệu thống kê
   const statistics = [
     {
       label: 'Tổng số câu',
@@ -90,8 +102,50 @@ export default function ResultScreen({
     },
   ];
 
+  // Phân tích bài thi bằng AI
+  async function handleAnalyzeWithAI() {
+    if (analysisLoading) return;
+
+    try {
+      setAnalysisLoading(true);
+      setAnalysisError('');
+      setAnalysis(null);
+
+      if (!result?.attemptId) {
+        throw new Error('Không tìm thấy mã lượt thi.');
+      }
+
+      // Lấy dữ liệu bài thi từ SQLite
+      const attempt = await getAttemptForAI(result.attemptId);
+
+      // Gửi dữ liệu đến AI Backend
+      const response = await analyzeAttempt(attempt);
+
+      if (!response?.reply) {
+        throw new Error('AI không trả về nội dung phân tích.');
+      }
+
+      setAnalysis(response);
+
+    } catch (error) {
+      console.error('AI Analysis Error:', error);
+
+      setAnalysisError(
+        error.message || 'Không thể phân tích bài thi.'
+      );
+
+    } finally {
+      setAnalysisLoading(false);
+    }
+  }
+
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={true}
+      keyboardShouldPersistTaps="handled"
+    >
       <View style={styles.content}>
 
         {/* HEADER */}
@@ -184,6 +238,82 @@ export default function ResultScreen({
           ))}
         </View>
 
+        {/* AI ANALYSIS */}
+        <Card padding={spacing.xl} style={styles.aiCard}>
+          <View style={styles.aiHeader}>
+            <AppText variant="title">
+              Phân tích kết quả bằng AI
+            </AppText>
+
+            <Badge variant="primary">
+              AI Assistant
+            </Badge>
+          </View>
+
+          <AppText style={styles.aiDescription}>
+            Nhận xét kết quả, phân tích câu trả lời sai,
+            xác định kiến thức cần cải thiện và đề xuất
+            hướng ôn tập phù hợp.
+          </AppText>
+
+          <Button
+            onPress={handleAnalyzeWithAI}
+            block
+            disabled={analysisLoading}
+          >
+            {analysisLoading
+              ? 'AI đang phân tích...'
+              : analysis
+                ? 'Phân tích lại bài thi'
+                : 'Phân tích bài thi'}
+          </Button>
+
+          {/* LOADING */}
+          {analysisLoading && (
+            <View style={styles.aiLoadingContainer}>
+              <AppText style={styles.aiLoading}>
+                Đang lấy dữ liệu bài thi và gửi đến AI...
+              </AppText>
+            </View>
+          )}
+
+          {/* ERROR */}
+          {analysisError ? (
+            <View style={styles.aiErrorContainer}>
+              <AppText style={styles.aiError}>
+                {analysisError}
+              </AppText>
+            </View>
+          ) : null}
+
+          {/* AI RESULT */}
+          {analysis ? (
+            <View style={styles.aiResult}>
+              <View style={styles.aiResultHeader}>
+                <AppText variant="subtitle">
+                  Nhận xét từ AI
+                </AppText>
+
+                <Badge
+                  variant={
+                    analysis.mode === 'demo'
+                      ? 'warning'
+                      : 'success'
+                  }
+                >
+                  {analysis.mode === 'demo'
+                    ? 'Demo Mode'
+                    : 'AI Live'}
+                </Badge>
+              </View>
+
+              <Text style={styles.aiReply}>
+                {analysis.reply}
+              </Text>
+            </View>
+          ) : null}
+        </Card>
+
         {/* ACTIONS */}
         <View style={styles.actions}>
           <Button
@@ -203,17 +333,23 @@ export default function ResultScreen({
         </View>
 
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  // MAIN CONTAINER
   container: {
     flex: 1,
     backgroundColor: colors.background,
-    justifyContent: 'center',
+  },
+
+  // SCROLL CONTENT
+  scrollContent: {
+    flexGrow: 1,
     alignItems: 'center',
-    padding: spacing.xl,
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.xl,
   },
 
   content: {
@@ -221,6 +357,7 @@ const styles = StyleSheet.create({
     maxWidth: 760,
   },
 
+  // HEADER
   header: {
     alignItems: 'center',
     marginBottom: spacing.xxl,
@@ -252,6 +389,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 
+  // SCORE
   scoreCard: {
     alignItems: 'center',
     marginBottom: spacing.xxl,
@@ -286,6 +424,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 
+  // ACCURACY
   accuracyHeader: {
     width: '100%',
     flexDirection: 'row',
@@ -313,6 +452,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
   },
 
+  // STATISTICS
   sectionTitle: {
     marginBottom: spacing.lg,
   },
@@ -345,7 +485,68 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
 
+  // AI ANALYSIS
+  aiCard: {
+    marginBottom: spacing.xxl,
+    ...shadows.md,
+  },
+
+  aiHeader: {
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+
+  aiDescription: {
+    color: colors.textSecondary,
+    lineHeight: 21,
+    marginBottom: spacing.lg,
+  },
+
+  aiLoadingContainer: {
+    marginTop: spacing.md,
+    padding: spacing.md,
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: radius.md,
+  },
+
+  aiLoading: {
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
+
+  aiErrorContainer: {
+    marginTop: spacing.md,
+    padding: spacing.md,
+    backgroundColor: colors.dangerLight,
+    borderRadius: radius.md,
+  },
+
+  aiError: {
+    color: colors.danger,
+    lineHeight: 21,
+  },
+
+  aiResult: {
+    marginTop: spacing.xl,
+    paddingTop: spacing.lg,
+    borderTopWidth: 1,
+    borderTopColor: colors.surfaceSecondary,
+  },
+
+  aiResultHeader: {
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
+
+  aiReply: {
+    color: colors.text,
+    fontSize: 14,
+    lineHeight: 23,
+  },
+
+  // ACTIONS
   actions: {
     gap: spacing.md,
+    marginBottom: spacing.xl,
   },
 });
