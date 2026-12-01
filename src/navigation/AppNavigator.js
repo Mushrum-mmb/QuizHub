@@ -1,5 +1,11 @@
 
 const screenConfig = {
+  home: {
+    title: 'Tổng quan',
+    subtitle: 'Theo dõi hoạt động học tập của bạn',
+    activeScreen: 'home',
+  },
+
   subjects: {
     title: 'Môn học',
     subtitle: 'Khám phá các môn học của bạn',
@@ -32,7 +38,7 @@ const screenConfig = {
 };
 
 export function getScreenConfig(screen) {
-  return screenConfig[screen] || screenConfig.subjects;
+  return screenConfig[screen] || screenConfig.home;
 }
 
 export default screenConfig;

@@ -23,6 +23,7 @@ import ResultScreen from './src/screens/ResultScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
 import SubjectScreen from './src/screens/SubjectScreen';
 import ExamScreen from './src/screens/ExamScreen';
+import HomeScreen from './src/screens/HomeScreen';
 
 import MainLayout from './src/components/layout/MainLayout';
 import { getScreenConfig } from './src/navigation/AppNavigator';
@@ -41,10 +42,11 @@ export default function App() {
 
   const [selectedSubject, setSelectedSubject] = useState(null);
   const [selectedExam, setSelectedExam] = useState(null);
+  
 
   const [result, setResult] = useState(null);
 
-  const [currentScreen, setCurrentScreen] = useState('subjects');
+  const [currentScreen, setCurrentScreen] = useState('home');
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -125,7 +127,12 @@ export default function App() {
 
   // Điều hướng từ Sidebar
   function handleNavigate(screen) {
-    if (screen === 'subjects' || screen === 'home') {
+    if (screen === 'home') {
+      setCurrentScreen('home');
+      return;
+    }
+
+    if (screen === 'subjects') {
       handleBackToSubjects();
       return;
     }
@@ -211,6 +218,14 @@ export default function App() {
       activeScreen={screenConfig.activeScreen}
       onNavigate={handleNavigate}
     >
+      {/* MÀN HÌNH TỔNG QUAN */}
+      {currentScreen === 'home' && (
+        <HomeScreen
+          userId={1}
+          onNavigate={handleNavigate}
+        />
+      )}
+      
       {/* MÀN HÌNH LỊCH SỬ */}
       {currentScreen === 'history' && (
         <HistoryScreen userId={1} />

@@ -199,3 +199,61 @@ export async function getAttemptHistory(userId) {
     [userId]
   );
 }
+
+// 8. Lấy dữ liệu tổng quan Dashboard
+export async function getDashboardStats(userId) {
+  const db = await getDatabase();
+
+  // Đếm số môn học
+  const subjectResult = await db.getFirstAsync(`
+    SELECT COUNT(*) AS total
+    FROM subjects;
+  `);
+
+  // Đếm số bộ đề
+  const examResult = await db.getFirstAsync(`
+    SELECT COUNT(*) AS total
+    FROM exams;
+  `);
+
+  // Thống kê lượt thi đã hoàn thành
+  const attemptResult = await db.getFirstAsync(
+    `SELECT
+       COUNT(*) AS total_attempts,
+       ROUND(AVG(score), 2) AS average_score
+     FROM attempts
+     WHERE user_id = ?
+       AND status = 'submitted';`,
+    [userId]
+  );
+
+  // Lấy 5 bài thi gần đây
+  const recentAttempts = await db.getAllAsync(
+    `SELECT
+       attempts.id,
+       exams.title AS exam_title,
+       subjects.name AS subject_name,
+       attempts.score,
+       attempts.correct_count,
+       attempts.total_questions,
+       attempts.submitted_at
+     FROM attempts
+     INNER JOIN exams
+       ON attempts.exam_id = exams.id
+     INNER JOIN subjects
+       ON exams.subject_id = subjects.id
+     WHERE attempts.user_id = ?
+       AND attempts.status = 'submitted'
+     ORDER BY attempts.submitted_at DESC, attempts.id DESC
+     LIMIT 5;`,
+    [userId]
+  );
+
+  return {
+    totalSubjects: subjectResult.total,
+    totalExams: examResult.total,
+    totalAttempts: attemptResult.total_attempts,
+    averageScore: attemptResult.average_score ?? 0,
+    recentAttempts,
+  };
+}
