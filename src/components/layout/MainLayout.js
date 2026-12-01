@@ -18,6 +18,7 @@ import Sidebar from './Sidebar';
 import AppHeader from './AppHeader';
 
 export default function MainLayout({
+  onLogout,
   children,
   title,
   subtitle,

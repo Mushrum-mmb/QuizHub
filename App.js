@@ -1,4 +1,5 @@
 
+import { AuthProvider, useAuth } from './src/context/authContext';
 import React, { useEffect, useState } from 'react';
 
 import {
@@ -18,6 +19,7 @@ import {
   getExamsBySubject,
 } from './src/services/quizService';
 
+import ProfileScreen from './src/screens/profileScreen';
 import QuizScreen from './src/screens/QuizScreen';
 import ResultScreen from './src/screens/ResultScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
@@ -36,7 +38,22 @@ import {
 
 import AppText from './src/components/common/AppText';
 
-export default function App() {
+import LoginScreen from './src/screens/loginScreen';
+import RegisterScreen from './src/screens/registerScreen';
+import ChangePasswordScreen from './src/screens/changePassScreen';
+function AppContent() {
+
+  // Lấy trạng thái xác thực từ AuthContext
+  const {
+  user,
+  initializing,
+  isAuthenticated,
+  logout,
+} = useAuth();
+
+  // Quản lý màn hình đăng nhập / đăng ký
+  const [authScreen, setAuthScreen] = useState('login');
+
   const [subjects, setSubjects] = useState([]);
   const [exams, setExams] = useState([]);
 
@@ -46,30 +63,58 @@ export default function App() {
 
   const [result, setResult] = useState(null);
 
-  const [currentScreen, setCurrentScreen] = useState('home');
+  const [currentScreen, setCurrentScreen] = useState('subjects');
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  // Khởi tạo database và dữ liệu mẫu
+  // Khởi tạo database sau khi đã xác thực
   useEffect(() => {
+
+    if (initializing) return;
+
+    if (!isAuthenticated) {
+      setLoading(false);
+      return;
+    }
+
+    let isMounted = true;
+
     async function loadData() {
       try {
+        setLoading(true);
+        setError('');
+
         await initializeDatabase();
         await seedDatabase();
 
         const data = await getSubjects();
-        setSubjects(data);
+
+        if (isMounted) {
+          setSubjects(data);
+        }
+
       } catch (err) {
         console.error(err);
-        setError(err.message);
+
+        if (isMounted) {
+          setError(err.message);
+        }
+
       } finally {
-        setLoading(false);
+        if (isMounted) {
+          setLoading(false);
+        }
       }
     }
 
     loadData();
-  }, []);
+
+    return () => {
+      isMounted = false;
+    };
+
+  }, [initializing, isAuthenticated]);
 
   // Chọn môn học
   async function handleSelectSubject(subject) {
@@ -83,8 +128,10 @@ export default function App() {
 
       setExams(data);
       setCurrentScreen('exams');
+
     } catch (err) {
       setError(err.message);
+
     } finally {
       setLoading(false);
     }
@@ -127,22 +174,65 @@ export default function App() {
 
   // Điều hướng từ Sidebar
   function handleNavigate(screen) {
-    if (screen === 'home') {
-      setCurrentScreen('home');
-      return;
-    }
-
-    if (screen === 'subjects') {
+    if (screen === 'subjects' || screen === 'home') {
       handleBackToSubjects();
       return;
     }
 
-    if (screen === 'history') {
-      handleOpenHistory();
-    }
+  // Lịch sử thi
+  if (screen === 'history') {
+    handleOpenHistory();
+    return;
   }
 
-  // Loading
+  // Hồ sơ cá nhân
+  if (screen === 'profile') {
+    setCurrentScreen('profile');
+    return;
+  }
+
+  // Đổi mật khẩu
+  if (screen === 'changePassword') {
+    setCurrentScreen('changePassword');
+    return;
+  }
+}
+
+  // 1. Đang kiểm tra phiên đăng nhập Firebase
+  if (initializing) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator
+          size="large"
+          color={colors.primary}
+        />
+
+        <AppText style={styles.loadingText}>
+          Đang kiểm tra tài khoản...
+        </AppText>
+      </View>
+    );
+  }
+
+  // 2. Chưa đăng nhập
+  if (!isAuthenticated) {
+
+    if (authScreen === 'register') {
+      return (
+        <RegisterScreen
+          onNavigate={(screen) => setAuthScreen(screen)}
+        />
+      );
+    }
+
+    return (
+      <LoginScreen
+        onNavigate={(screen) => setAuthScreen(screen)}
+      />
+    );
+  }
+
+  // 3. Đã đăng nhập nhưng đang tải database
   if (loading) {
     return (
       <View style={styles.center}>
@@ -201,10 +291,47 @@ export default function App() {
   
   // Lấy cấu hình giao diện
   const screenConfig = getScreenConfig(currentScreen);
+// Đang kiểm tra trạng thái đăng nhập
+if (initializing) {
+  return (
+    <View style={styles.center}>
+      <ActivityIndicator size="large" />
+      <AppText>Đang kiểm tra tài khoản...</AppText>
+    </View>
+  );
+}
 
+// Chưa đăng nhập
+if (!isAuthenticated) {
+
+  if (authScreen === 'register') {
+    return (
+      <RegisterScreen
+        onNavigate={setAuthScreen}
+      />
+    );
+  }
+
+  if (authScreen === 'changePassword') {
+    return (
+      <ChangePasswordScreen
+        mode="forgot"
+        onNavigate={setAuthScreen}
+      />
+    );
+  }
+
+  return (
+    <LoginScreen
+      onNavigate={setAuthScreen}
+    />
+  );
+}
   // Giao diện chính
   return (
     <MainLayout
+     user={user}
+    onLogout={logout}
       title={
         currentScreen === 'exams' && selectedSubject
           ? selectedSubject.name
@@ -218,9 +345,9 @@ export default function App() {
       activeScreen={screenConfig.activeScreen}
       onNavigate={handleNavigate}
     >
-      {/* MÀN HÌNH TỔNG QUAN */}
-      {currentScreen === 'home' && (
-        <HomeScreen
+      {/* MÀN HÌNH LỊCH SỬ */}
+      {currentScreen === 'history' && (
+        <HistoryScreen
           userId={1}
           onNavigate={handleNavigate}
         />
@@ -233,12 +360,53 @@ export default function App() {
 
       {/* DANH SÁCH ĐỀ THI */}
       {currentScreen === 'exams' && selectedSubject && (
-        <ExamScreen
-          subject={selectedSubject}
-          exams={exams}
-          onStartExam={handleStartExam}
-          onBack={handleBackToSubjects}
-        />
+        <View style={styles.screen}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={handleBackToSubjects}
+          >
+            <AppText style={styles.backText}>
+              ← Quay lại môn học
+            </AppText>
+          </TouchableOpacity>
+
+          <AppText variant="heading" style={styles.heading}>
+            Danh sách bài thi
+          </AppText>
+
+          <FlatList
+            data={exams}
+            keyExtractor={(item) => String(item.id)}
+            contentContainerStyle={styles.listContent}
+            ListEmptyComponent={
+              <AppText style={styles.emptyText}>
+                Chưa có đề thi trong môn học này.
+              </AppText>
+            }
+            renderItem={({ item }) => (
+              <TouchableOpacity
+                style={styles.card}
+                onPress={() => handleStartExam(item)}
+              >
+                <AppText variant="title">
+                  {item.title}
+                </AppText>
+
+                <AppText style={styles.description}>
+                  {item.description}
+                </AppText>
+
+                <AppText style={styles.duration}>
+                  Thời gian: {item.duration} phút
+                </AppText>
+
+                <AppText style={styles.action}>
+                  Bắt đầu thi →
+                </AppText>
+              </TouchableOpacity>
+            )}
+          />
+        </View>
       )}
 
       {/* DANH SÁCH MÔN HỌC */}
@@ -248,12 +416,13 @@ export default function App() {
           onSelectSubject={handleSelectSubject}
         />
       )}
+
     </MainLayout>
   );
 }
 
-
 const styles = StyleSheet.create({
+
   center: {
     flex: 1,
     justifyContent: 'center',
@@ -326,5 +495,5 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     paddingVertical: spacing.xl,
   },
-});
 
+});

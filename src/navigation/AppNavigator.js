@@ -11,7 +11,11 @@ const screenConfig = {
     subtitle: 'Khám phá các môn học của bạn',
     activeScreen: 'subjects',
   },
-
+home: {
+    title: 'Tổng quan',
+    subtitle: 'Chào mừng bạn quay trở lại QuizHub',
+    activeScreen: 'home',
+  },
   exams: {
     title: 'Danh sách bài thi',
     subtitle: 'Lựa chọn bài thi phù hợp để bắt đầu',
@@ -34,6 +38,17 @@ const screenConfig = {
     title: 'Lịch sử thi',
     subtitle: 'Theo dõi những bài thi bạn đã hoàn thành',
     activeScreen: 'history',
+  },
+  profile: {
+    title: 'Hồ sơ cá nhân',
+    subtitle: 'Quản lý thông tin tài khoản của bạn',
+    activeScreen: 'profile',
+  },
+
+  changePassword: {
+    title: 'Đổi mật khẩu',
+    subtitle: 'Cập nhật mật khẩu đăng nhập',
+    activeScreen: 'profile',
   },
 };
 

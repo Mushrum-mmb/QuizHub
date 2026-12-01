@@ -1,4 +1,4 @@
-
+// src/components/layout/Sidebar.js
 import React from 'react';
 import {
   View,
@@ -13,17 +13,28 @@ import {
 } from '../../theme';
 
 import AppText from '../common/AppText';
+import { useAuth } from '../../context/authContext';
 
 const menuItems = [
   { id: 'home', label: 'Tổng quan', icon: '⌂' },
   { id: 'subjects', label: 'Môn học', icon: '▤' },
   { id: 'history', label: 'Lịch sử thi', icon: '◷' },
+  { id: 'profile', label: 'Hồ sơ cá nhân', icon: '☺' },
 ];
 
+// Các màn con vẫn highlight đúng mục cha
+const parentOf = {
+  changePassword: 'profile',
+};
+
 export default function Sidebar({
+    onLogout,
   activeScreen = 'home',
   onNavigate,
 }) {
+  const { user } = useAuth();
+  const currentId = parentOf[activeScreen] || activeScreen;
+
   return (
     <View style={styles.sidebar}>
       <View style={styles.brand}>
@@ -45,7 +56,7 @@ export default function Sidebar({
 
       <View style={styles.menu}>
         {menuItems.map((item) => {
-          const active = activeScreen === item.id;
+          const active = currentId === item.id;
 
           return (
             <TouchableOpacity
@@ -79,7 +90,43 @@ export default function Sidebar({
       </View>
 
       <View style={styles.sidebarFooter}>
-        <AppText variant="caption">
+        {user ? (
+          <View style={styles.userBox}>
+            <View style={styles.avatar}>
+              <AppText style={styles.avatarText}>
+                {user.initial}
+              </AppText>
+            </View>
+
+            <View style={styles.userInfo}>
+              <AppText
+                style={styles.userName}
+                numberOfLines={1}
+              >
+                {user.displayName}
+              </AppText>
+              <AppText
+                variant="small"
+                color={colors.textSecondary}
+                numberOfLines={1}
+              >
+                {user.email}
+              </AppText>
+            </View>
+          </View>
+        ) : null}
+
+        <TouchableOpacity
+          style={styles.logoutButton}
+          onPress={() => onNavigate?.('logout')}
+        >
+          <AppText style={styles.logoutIcon}>⏻</AppText>
+          <AppText style={styles.logoutLabel}>
+            Đăng xuất
+          </AppText>
+        </TouchableOpacity>
+
+        <AppText variant="caption" style={styles.version}>
           QuizHub v1.0
         </AppText>
       </View>
@@ -165,5 +212,69 @@ const styles = StyleSheet.create({
   sidebarFooter: {
     marginTop: 'auto',
     paddingTop: spacing.xl,
+    gap: spacing.sm,
+  },
+
+  userBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceSecondary,
+  },
+
+  avatar: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.full,
+    backgroundColor: colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  avatarText: {
+    color: colors.primary,
+    fontWeight: '700',
+    fontSize: 15,
+  },
+
+  userInfo: {
+    flex: 1,
+    minWidth: 0,
+  },
+
+  userName: {
+    color: colors.textPrimary,
+    fontWeight: '600',
+    fontSize: 14,
+    lineHeight: 20,
+  },
+
+  logoutButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+  },
+
+  logoutIcon: {
+    width: 22,
+    color: colors.danger,
+    fontSize: 18,
+    textAlign: 'center',
+  },
+
+  logoutLabel: {
+    color: colors.danger,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+
+  version: {
+    textAlign: 'center',
+    marginTop: spacing.xs,
   },
 });
